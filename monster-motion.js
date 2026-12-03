@@ -22,7 +22,7 @@ function loadAtlas(url, signal) {
   });
 }
 
-async function playClip(host, type, stage, action, signal) {
+async function playClip(host, type, stage, action, signal, onFrame) {
   const clip = monsterMotion[`${type}-${stage}`]?.[action];
   if (!clip || signal.aborted || reducedMotion.matches) return false;
 
@@ -62,6 +62,7 @@ async function playClip(host, type, stage, action, signal) {
         frame.style.left = `${-100 * (index % columns)}%`;
         frame.style.top = `${-100 * Math.floor(index / columns)}%`;
         frame.dataset.frame = index;
+        onFrame?.(index);
       }
       timer = setTimeout(draw, Math.max(1, times[index] - remaining));
     };
@@ -114,12 +115,29 @@ async function startScene(page, level) {
   const stage = form(level);
 
   if (page === 'feed') {
-    const action = ['veg', 'fruit', 'cake', 'bad'][last.cat];
-    if (!await playClip(host, type, prevForm, action, signal) && !signal.aborted && !reducedMotion.matches) {
-      host.insertAdjacentHTML('beforeend', `<span class="motion-item" aria-hidden="true">${itemParts(last.name).icon}</span>`);
-      await waitForScene(550, signal);
+    const offered = last;
+    const from = prevForm;
+    const badge = host.parentElement.querySelector('[data-offered]');
+    const action = ['veg', 'fruit', 'cake', 'bad'][offered.cat];
+    const receive = () => {
+      if (action !== 'bad') badge.classList.add('received');
+    };
+    // Let the player recognize the selected item before the reaction begins.
+    const picture = badge.querySelector('img');
+    try {
+      await picture.decode();
+    } catch {
+      picture.hidden = true;
     }
-    await playEvolution(host, type, prevForm, stage, signal);
+    if (signal.aborted) return;
+    await waitForScene(650, signal);
+    if (signal.aborted) return;
+    const played = await playClip(host, type, from, action, signal, index => {
+      if (index >= 2) receive();
+    });
+    if (signal.aborted) return;
+    if (!played) receive();
+    await playEvolution(host, type, from, stage, signal);
   }
   if (page === 'result' && missionEvolutionFrom !== null) {
     await playEvolution(host, type, missionEvolutionFrom, stage, signal);
