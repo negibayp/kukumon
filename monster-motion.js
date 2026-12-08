@@ -124,10 +124,12 @@ async function startScene(page, level) {
     };
     // Let the player recognize the selected item before the reaction begins.
     const picture = badge.querySelector('img');
-    try {
-      await picture.decode();
-    } catch {
-      picture.hidden = true;
+    if (picture?.decode) {
+      try {
+        await picture.decode();
+      } catch {
+        picture.hidden = true;
+      }
     }
     if (signal.aborted) return;
     await waitForScene(650, signal);
